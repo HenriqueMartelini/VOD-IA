@@ -1,0 +1,25 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+models/*.pkl
+models/*.joblib
+models/**/*.pt
+models/**/vodchat-lora-final/
+models/**/*.gguf
+data/models/*.pkl
+data/models/*.joblib
+data/exports/*.tar.gz
+.DS_Store
+# Backend lives in a separate repository — never commit it here
+backend/

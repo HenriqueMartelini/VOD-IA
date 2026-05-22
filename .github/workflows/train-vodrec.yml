@@ -1,0 +1,51 @@
+name: Train VodRec
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *"
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-llm.txt
+
+      - name: Train VodRec (requires DATABASE_URL secret)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ci-secret
+        run: |
+          if [ -z "${DATABASE_URL}" ]; then
+            echo "DATABASE_URL secret not set — skipping train job"
+            exit 0
+          fi
+          python scripts/train_vodrec.py --epochs 3
+
+      - name: Upload model artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vodrec-models
+          path: |
+            models/vodrec/model.pt
+            models/vodrec/vocab.json
+            models/vodrec/VERSION.txt
+          if-no-files-found: ignore
+
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "::warning::VodRec training failed or regressed — check logs and HitRate@10 threshold"

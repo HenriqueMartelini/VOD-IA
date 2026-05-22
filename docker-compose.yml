@@ -1,0 +1,78 @@
+services:
+  ai-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vod-ai-service
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-vod}:${MYSQL_PASSWORD:-vod}@mysql:3306/${MYSQL_DATABASE:-vod_db}
+      REDIS_URL: redis://redis:6379/0
+      MODEL_PATH: /app/data/models
+      VODREC_MODEL_PATH: /app/models/vodrec/model.pt
+      VODREC_VOCAB_PATH: /app/models/vodrec/vocab.json
+      VODCHAT_ADAPTER_PATH: /app/models/vodchat/vodchat-lora-final
+      LLM_ENABLED: "true"
+      VODCHAT_ENABLED: "true"
+    volumes:
+      - ./data/models:/app/data/models:ro
+      - ./models:/app/models:ro
+      - hf_cache:/root/.cache/huggingface
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - vod-network
+
+  mysql:
+    image: mysql:8.0
+    container_name: vod-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-vod_db}
+      MYSQL_USER: ${MYSQL_USER:-vod}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-vod}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - vod-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: vod-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - vod-network
+
+volumes:
+  mysql_data:
+  redis_data:
+  hf_cache:
+
+networks:
+  vod-network:
+    driver: bridge
